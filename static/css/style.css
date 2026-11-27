@@ -190,12 +190,22 @@ main {
 
 /* Responsive Table & 360px viewport safeguards (Requirement A11) */
 @media (max-width: 576px) {
+  body {
+    overflow-x: hidden;
+  }
+
   .product-img-wrapper {
     height: 180px;
   }
   
   .navbar-brand-fencing span {
-    font-size: 1.1rem;
+    font-size: 1.05rem;
+  }
+
+  .category-subnav .nav-link {
+    font-size: 0.82rem;
+    padding: 0.45rem 0.65rem;
+    white-space: nowrap;
   }
   
   .checkout-step-text {
@@ -204,5 +214,21 @@ main {
   
   .table-responsive {
     font-size: 0.85rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .container {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+
+  .navbar-brand-fencing span {
+    font-size: 0.95rem;
+    letter-spacing: 0.5px;
+  }
+
+  .btn {
+    font-size: 0.88rem;
   }
 }
