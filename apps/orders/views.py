@@ -261,8 +261,60 @@ def checkout_pay_view(request):
         request.session.pop('checkout_delivery_id', None)
         request.session.pop('discount_code', None)
 
-    # For presentation and sandbox mode:
-    # If stripe checkout session is simulated, user sees confirmation or mock payment
+    # Create real Stripe Checkout Session when a valid test key is configured (Requirement A6)
+    placeholder_keys = {'', 'sk_test_sample', 'sk_test_sample_engarde'}
+    stripe_key = getattr(settings, 'STRIPE_SECRET_KEY', '')
+    if stripe_key and stripe_key not in placeholder_keys and stripe_key.startswith('sk_test_'):
+        try:
+            import stripe
+            from django.urls import reverse
+
+            stripe.api_key = stripe_key
+            success_url = request.build_absolute_uri(
+                reverse('orders:checkout_success', kwargs={'number': order.number})
+            )
+            cancel_url = request.build_absolute_uri(
+                reverse('orders:checkout_cancel', kwargs={'number': order.number})
+            )
+
+            # Build Stripe line items (charge the exact server-computed order total in EUR cents)
+            line_items = [
+                {
+                    'price_data': {
+                        'currency': 'eur',
+                        'unit_amount': int((order.total * Decimal('100')).quantize(Decimal('1'))),
+                        'product_data': {
+                            'name': f"En Garde Gear Order #{order.number}",
+                            'description': (
+                                f"{order.items.count()} item(s) · {order.delivery_method.name}"
+                                + (f" · Discount applied (-€{order.discount})" if order.discount > 0 else "")
+                            ),
+                        },
+                    },
+                    'quantity': 1,
+                }
+            ]
+
+            session = stripe.checkout.Session.create(
+                payment_method_types=['card'],
+                mode='payment',
+                customer_email=request.user.email,
+                line_items=line_items,
+                metadata={'order_number': order.number},
+                expires_at=int((timezone.now() + timedelta(minutes=30)).timestamp()),
+                success_url=success_url,
+                cancel_url=cancel_url,
+            )
+            order.stripe_session_id = session.id
+            order.save(update_fields=['stripe_session_id'])
+            return redirect(session.url, permanent=False)
+        except Exception as exc:
+            # Release reservations if Stripe session could not be created
+            order.reservations.filter(state='active').update(state='released')
+            messages.error(request, f"Could not initialize Stripe Checkout session: {exc}")
+            return redirect('orders:checkout_summary')
+
+    # Sandbox fallback when placeholder Stripe keys are used (local dev / automated tests)
     messages.success(request, f"Order #{order.number} has been created!")
     return redirect('orders:checkout_success', number=order.number)
 

@@ -129,31 +129,67 @@ class ProductDetailView(DetailView):
         context['product_attrs'] = attrs
 
         # B2 Recommendations: "Compatible with" and "similar" items
+        # Combines co-purchase counts from past orders with weapon_type attributes and shared category
+        from django.db.models import Count
+        from apps.orders.models import OrderItem
+
         weapon_type = attrs.get('weapon_type')
+
+        # Find products frequently bought together with this product in past orders
+        co_order_ids = OrderItem.objects.filter(
+            variant__product=product
+        ).values_list('order_id', flat=True)
+        co_purchased_ids = list(
+            OrderItem.objects.filter(order_id__in=co_order_ids)
+            .exclude(variant__product=product)
+            .exclude(variant__isnull=True)
+            .values('variant__product_id')
+            .annotate(freq=Count('id'))
+            .order_by('-freq')
+            .values_list('variant__product_id', flat=True)[:4]
+        )
+
         compatible_items = []
+        if co_purchased_ids:
+            co_map = {
+                p.id: p for p in Product.objects.filter(
+                    id__in=co_purchased_ids, is_active=True
+                ).select_related('category').prefetch_related('variants', 'images')
+            }
+            compatible_items = [co_map[pid] for pid in co_purchased_ids if pid in co_map]
+
+        if len(compatible_items) < 4 and weapon_type:
+            existing_ids = [p.id for p in compatible_items] + [product.id]
+            attr_compatible = list(
+                Product.objects.filter(
+                    is_active=True,
+                    attributes__name='weapon_type',
+                    attributes__value__in=[weapon_type, 'all']
+                ).exclude(category=product.category)
+                .exclude(id__in=existing_ids)
+                .distinct()[: 4 - len(compatible_items)]
+            )
+            compatible_items.extend(attr_compatible)
+
         similar_items = []
-
         if weapon_type:
-            # Compatible items: different category, matching weapon_type or 'all'
-            compatible_items = Product.objects.filter(
-                is_active=True,
-                attributes__name='weapon_type',
-                attributes__value__in=[weapon_type, 'all']
-            ).exclude(category=product.category).distinct()[:4]
-
             # Similar items: same category, matching weapon_type
-            similar_items = Product.objects.filter(
-                is_active=True,
-                category=product.category,
-                attributes__name='weapon_type',
-                attributes__value__in=[weapon_type, 'all']
-            ).exclude(id=product.id).distinct()[:4]
+            similar_items = list(
+                Product.objects.filter(
+                    is_active=True,
+                    category=product.category,
+                    attributes__name='weapon_type',
+                    attributes__value__in=[weapon_type, 'all']
+                ).exclude(id=product.id).distinct()[:4]
+            )
 
         if not similar_items:
-            similar_items = Product.objects.filter(
-                is_active=True,
-                category=product.category
-            ).exclude(id=product.id)[:4]
+            similar_items = list(
+                Product.objects.filter(
+                    is_active=True,
+                    category=product.category
+                ).exclude(id=product.id)[:4]
+            )
 
         context['compatible_items'] = compatible_items
         context['similar_items'] = similar_items
