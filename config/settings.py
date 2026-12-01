@@ -127,10 +127,26 @@ LOGIN_URL = '/accounts/login/'
 LOGIN_REDIRECT_URL = '/products/'
 LOGOUT_REDIRECT_URL = '/products/'
 
-# Stripe Settings (Specification Requirement A6)
+# Stripe Settings (Specification Requirement A6 & Risk R4)
 STRIPE_PUBLIC_KEY = os.getenv('STRIPE_PUBLIC_KEY', 'pk_test_sample')
 STRIPE_SECRET_KEY = os.getenv('STRIPE_SECRET_KEY', 'sk_test_sample')
 STRIPE_WEBHOOK_SECRET = os.getenv('STRIPE_WEBHOOK_SECRET', 'whsec_sample')
+
+if STRIPE_SECRET_KEY.startswith('sk_live_') or STRIPE_PUBLIC_KEY.startswith('pk_live_'):
+    raise RuntimeError("Live Stripe keys are forbidden in this student project. Use test keys (sk_test_/pk_test_) only.")
+
+# Transactional Email Settings — Mailtrap SMTP Sandbox (Bonus B6)
+EMAIL_HOST = os.getenv('EMAIL_HOST', 'sandbox.smtp.mailtrap.io')
+EMAIL_PORT = int(os.getenv('EMAIL_PORT', '2525'))
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True') == 'True'
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'En Garde Gear <orders@engarde-gear.local>')
+
+if EMAIL_HOST_USER and EMAIL_HOST_PASSWORD:
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+else:
+    EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
 
 # Bootstrap Messages styling
 from django.contrib.messages import constants as messages

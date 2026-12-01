@@ -441,3 +441,42 @@ def test_17_two_buyers_last_unit_only_one_succeeds(test_data):
     assert Order.objects.filter(user=buyer2).count() == 0
 
 
+@pytest.mark.django_db
+def test_18_transactional_email_sent_on_paid_webhook(client, mailoutbox, test_data):
+    """Test B6: Order confirmation email is sent when webhook marks order Paid."""
+    variant = test_data['v1']
+    order = Order.objects.create(
+        number='EG-8899',
+        user=test_data['customer'],
+        status=Order.Status.NEW,
+        delivery_method=test_data['delivery'],
+        subtotal=Decimal('65.00'),
+        shipping_cost=Decimal('5.00'),
+        total=Decimal('70.00'),
+        shipping_full_name='Customer Test',
+        shipping_street='Test St',
+        shipping_city='Bucharest',
+        shipping_postal_code='010101'
+    )
+    StockReservation.objects.create(
+        order=order,
+        variant=variant,
+        quantity=1,
+        expires_at=timezone.now() + timedelta(minutes=30),
+        state='active'
+    )
+
+    webhook_payload = {
+        'id': 'evt_email_8899',
+        'type': 'checkout.session.completed',
+        'data': {'object': {'metadata': {'order_number': 'EG-8899'}, 'amount_total': 7000}}
+    }
+    resp = client.post(
+        reverse('payments:stripe_webhook'),
+        data=json.dumps(webhook_payload),
+        content_type='application/json'
+    )
+    assert resp.status_code == 200
+    assert len(mailoutbox) == 1
+    assert 'EG-8899' in mailoutbox[0].subject
+    assert test_data['customer'].email in mailoutbox[0].to
