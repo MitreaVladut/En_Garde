@@ -142,8 +142,31 @@ To inspect transactional order confirmation emails in Mailtrap:
 ## 9. Image Sources & AI Tools Declaration
 
 ### Product Descriptions & Images
-- All product descriptions were written specifically for this project.
-- Product images are programmatically generated fencing equipment SVG/PNG assets created by `seed_data.py` (no copyrighted store assets copied).
+- All product descriptions were written specifically for this project (no copyrighted store text copied).
+- All 33 product photos stored in `static/images/products/` (automatically loaded into media by `python manage.py seed_data`) are either **AI-generated studio product photos** or **freely licensed Wikimedia Commons photographs**:
+  - **AI-Generated Studio Photos (12 items):** `club-electric-foil.jpg`, `fie-maraging-electric-foil.jpg`, `standard-electric-epee.jpg`, `fie-bf-white-electric-epee.jpg`, `standard-electric-sabre.jpg`, `fie-maraging-electric-sabre.jpg`, `non-electric-practice-foil-beginners.jpg`, `apex-350n-fencing-jacket-mens.jpg`, `apex-350n-fencing-jacket-womens.jpg`, `pro-800n-fie-fencing-jacket-unisex.jpg`, `pro-800n-fie-fencing-breeches.jpg`, `800n-fie-underarm-plastron.jpg`.
+  - **Wikimedia Commons (21 items — Creative Commons Licensed):**
+    - `apex-350n-fencing-breeches.jpg`: [File:Fencing knickers.jpg](https://commons.wikimedia.org/wiki/File:Fencing_knickers.jpg) (CC BY 2.5)
+    - `350n-fencing-mask-foil-epee.jpg`: [File:Fencingmask.jpg](https://commons.wikimedia.org/wiki/File:Fencingmask.jpg) (CC BY-SA 2.5)
+    - `800n-fie-contour-sabre-mask.jpg`: [File:Mask French Fencing Championship 2013 n02.jpg](https://commons.wikimedia.org/wiki/File:Mask_French_Fencing_Championship_2013_n02.jpg) (CC BY 2.5)
+    - `padded-fencing-glove-anti-slip-grip.jpg`: [File:Fencing glove.jpg](https://commons.wikimedia.org/wiki/File:Fencing_glove.jpg) (CC BY 2.5)
+    - `transparent-foil-sabre-2-prong-body-cord.jpg`: [File:Body cord French Fencing Championship 2013 n01.jpg](https://commons.wikimedia.org/wiki/File:Body_cord_French_Fencing_Championship_2013_n01.jpg) (CC BY 2.5)
+    - `epee-3-pin-clear-shell-body-cord.jpg`: [File:Body cord French Fencing Championship 2013 n02.jpg](https://commons.wikimedia.org/wiki/File:Body_cord_French_Fencing_Championship_2013_n02.jpg) (CC BY 2.5)
+    - `ultra-flex-mask-to-lame-wire-cord.jpg`: [File:Sabre Body Cord.png](https://commons.wikimedia.org/wiki/File:Sabre_Body_Cord.png) (CC BY-SA 4.0)
+    - `inox-foil-electric-lame-vest.jpg`: [File:Lame.jpg](https://commons.wikimedia.org/wiki/File:Lame.jpg) (CC BY-SA 4.0)
+    - `inox-sabre-electric-lame-jacket.jpg`: [File:Final 2013 Fencing WCH SFS-EQ t210638.jpg](https://commons.wikimedia.org/wiki/File:Final_2013_Fencing_WCH_SFS-EQ_t210638.jpg) (CC BY 3.0)
+    - `digital-3-weapon-tabletop-scoring-apparatus.jpg`: [File:Fencing tester Challenge RFF team t111102.jpg](https://commons.wikimedia.org/wiki/File:Fencing_tester_Challenge_RFF_team_t111102.jpg) (CC BY 2.5)
+    - `complete-foil-barrel-spring-point-assembly.jpg`: [File:Foil-IMG 1088-a-white.jpg](https://commons.wikimedia.org/wiki/File:Foil-IMG_1088-a-white.jpg) (CC BY-SA 3.0 fr)
+    - `complete-german-epee-point-assembly.jpg`: [File:Epee-IMG 1088-c-white.jpg](https://commons.wikimedia.org/wiki/File:Epee-IMG_1088-c-white.jpg) (CC BY-SA 3.0 fr)
+    - `german-epee-point-screws-pack-10.jpg`: [File:Equipment checking challenge RFF 2013 t104609.jpg](https://commons.wikimedia.org/wiki/File:Equipment_checking_challenge_RFF_2013_t104609.jpg) (CC BY 2.5)
+    - `heavy-duty-stainless-steel-epee-bell-guard.jpg`: [File:Epee-IMG 1101-white.jpg](https://commons.wikimedia.org/wiki/File:Epee-IMG_1101-white.jpg) (CC BY-SA 3.0 fr)
+    - `insulated-foil-bell-guard.jpg`: [File:Foil bellguards.jpg](https://commons.wikimedia.org/wiki/File:Foil_bellguards.jpg) (CC BY 2.0)
+    - `visconti-ergonomic-pistol-grip-handle.jpg`: [File:Ergonomic fencing handle-IMG 1091-white.jpg](https://commons.wikimedia.org/wiki/File:Ergonomic_fencing_handle-IMG_1091-white.jpg) (CC BY-SA 3.0 fr)
+    - `high-adhesion-fencing-blade-tip-tape.jpg`: [File:Foil-IMG 1088-b-white.jpg](https://commons.wikimedia.org/wiki/File:Foil-IMG_1088-b-white.jpg) (CC BY-SA 3.0 fr)
+    - `compact-single-weapon-sword-sleeve-bag.jpg`: [File:Foil fencer equipment French Fencing Championship 2013.jpg](https://commons.wikimedia.org/wiki/File:Foil_fencer_equipment_French_Fencing_Championship_2013.jpg) (CC BY 2.5)
+    - `club-double-pocket-weapon-mask-carrier-bag.jpg`: [File:Fencing equipment.jpg](https://commons.wikimedia.org/wiki/File:Fencing_equipment.jpg) (CC BY-SA 3.0)
+    - `pro-wheeled-tournament-strip-bag.jpg`: [File:Degen-masker-handschoen.jpg](https://commons.wikimedia.org/wiki/File:Degen-masker-handschoen.jpg) (CC BY-SA 3.0)
+    - `armourer-tool-cord-organizer-roll.jpg`: [File:Equipment repair Challenge RFF team t105811.jpg](https://commons.wikimedia.org/wiki/File:Equipment_repair_Challenge_RFF_team_t105811.jpg) (CC BY 2.5)
 
 ### AI Tools Used
 In accordance with the course guidelines, we declare the use of AI coding assistants during development:

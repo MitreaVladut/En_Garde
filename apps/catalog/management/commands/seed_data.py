@@ -40,25 +40,25 @@ class Command(BaseCommand):
         # User Address
         Address.objects.get_or_create(
             user=customer_user,
-            is_default=True,
+            street='Strada Scrimă Nr. 12, Apt 4',
             defaults={
                 'full_name': 'Ana Popescu',
-                'street': 'Strada Scrimă Nr. 12, Apt 4',
                 'city': 'Bucharest',
                 'postal_code': '010101',
                 'country': 'Romania',
+                'is_default': True,
             }
         )
 
         Address.objects.get_or_create(
             user=customer_user,
-            is_default=False,
+            street='Bulevardul Sportului 45',
             defaults={
                 'full_name': 'Ana Popescu (Club Address)',
-                'street': 'Bulevardul Sportului 45',
                 'city': 'Bucharest',
                 'postal_code': '020202',
                 'country': 'Romania',
+                'is_default': False,
             }
         )
 
@@ -627,8 +627,28 @@ class Command(BaseCommand):
                 }
             )
 
-            # Product Image
-            if not product.images.exists():
+            # Product Image: prefer real product photo in static/images/products/<slug>.jpg
+            from django.conf import settings as django_settings
+            static_img_path = os.path.join(
+                django_settings.BASE_DIR, 'static', 'images', 'products', f"{product.slug}.jpg"
+            )
+            existing_img = product.images.first()
+            if os.path.exists(static_img_path):
+                needs_update = (
+                    not existing_img
+                    or existing_img.file.name.endswith('.svg')
+                    or not existing_img.file.storage.exists(existing_img.file.name)
+                )
+                if needs_update:
+                    product.images.all().delete()
+                    with open(static_img_path, 'rb') as fp:
+                        img_content = ContentFile(fp.read(), name=f"{product.slug}.jpg")
+                        ProductImage.objects.create(
+                            product=product,
+                            file=img_content,
+                            position=0
+                        )
+            elif not existing_img:
                 img_file = generate_svg(product.name, cat.name)
                 ProductImage.objects.create(
                     product=product,
