@@ -1,0 +1,20 @@
+En Garde Gear — Order Confirmation
+
+Hello {{ order.shipping_full_name }},
+
+Thank you for your purchase! Your payment has been confirmed and your order is now marked as Paid.
+
+Order Number: #{{ order.number }}
+Status: {{ order.status }}
+Delivery Method: {{ order.delivery_method.name }} (€{{ order.shipping_cost }})
+Shipping Address: {{ order.shipping_street }}, {{ order.shipping_city }}, {{ order.shipping_postal_code }}, {{ order.shipping_country }}
+
+Items:
+{% for item in items %}- {{ item.product_name }} ({{ item.variant_label }}) x{{ item.quantity }} — €{{ item.line_total }}
+{% endfor %}
+Subtotal: €{{ order.subtotal }}{% if order.discount > 0 %}
+Discount: -€{{ order.discount }}{% endif %}
+Shipping: €{{ order.shipping_cost }}
+Total Paid: €{{ order.total }}
+
+Note: This is a student e-commerce project demonstration (En Garde Gear). No real charge or shipment occurs.

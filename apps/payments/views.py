@@ -1,4 +1,6 @@
 import json
+import logging
+import uuid
 from decimal import Decimal
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
@@ -6,10 +8,45 @@ from django.views.decorators.http import require_POST
 from django.db import transaction, models
 from django.utils import timezone
 from django.conf import settings
+from django.core.mail import EmailMultiAlternatives
+from django.template.loader import render_to_string
 
 from .models import Payment
 from apps.orders.models import Order, StockReservation
 from apps.catalog.models import Variant
+
+logger = logging.getLogger(__name__)
+
+
+def send_order_confirmation_email(order):
+    """
+    Bonus B6: Send transactional order confirmation email via Mailtrap (SMTP sandbox)
+    once the order transitions to Paid.
+    """
+    if not order.user or not order.user.email:
+        return False
+
+    context = {
+        'order': order,
+        'items': list(order.items.all()),
+    }
+    subject = f"En Garde Gear — Order #{order.number} Confirmed"
+    text_body = render_to_string('emails/order_confirmation.txt', context)
+    html_body = render_to_string('emails/order_confirmation.html', context)
+
+    try:
+        msg = EmailMultiAlternatives(
+            subject=subject,
+            body=text_body,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[order.user.email],
+        )
+        msg.attach_alternative(html_body, "text/html")
+        msg.send(fail_silently=False)
+        return True
+    except Exception as exc:
+        logger.warning("Failed to send order confirmation email for %s: %s", order.number, exc)
+        return False
 
 
 @csrf_exempt
@@ -60,6 +97,7 @@ def stripe_webhook_view(request):
         if not order_number:
             return HttpResponse("Missing order_number in session metadata", status=400)
 
+        order_marked_paid = None
         with transaction.atomic():
             order = Order.objects.select_for_update().filter(number=order_number).first()
             if not order:
@@ -89,6 +127,11 @@ def stripe_webhook_view(request):
                     amount=amount_decimal or order.total,
                     status='succeeded'
                 )
+                order_marked_paid = order
+
+        # Bonus B6: Send transactional order confirmation email via Mailtrap
+        if order_marked_paid:
+            send_order_confirmation_email(order_marked_paid)
 
         return HttpResponse("Order confirmed and marked Paid", status=200)
 
