@@ -6,7 +6,7 @@ from django.db.models import Count, Sum
 
 from .decorators import staff_required
 from .forms import ProductForm, VariantForm, CategoryForm
-from apps.catalog.models import Product, Variant, Category, ProductImage
+from apps.catalog.models import Product, Variant, Category, ProductImage, Review
 from apps.orders.models import Order, StockReservation
 
 
@@ -26,6 +26,7 @@ def dashboard_view(request):
         'products_count': products_count,
         'low_stock_variants': low_stock_variants,
         'recent_orders': Order.objects.order_by('-created_at')[:6],
+        'reviews_count': Review.objects.count(),
     }
     return render(request, 'manage/dashboard.html', context)
 
@@ -239,3 +240,47 @@ def order_status_update_view(request, number):
             messages.success(request, f"Order #{order.number} status updated to '{target_status}'.")
 
     return redirect('manage:order_list')
+
+
+# === REVIEWS MODERATION (Bonus B3) ===
+@staff_required
+def review_list_view(request):
+    visibility = request.GET.get('visibility', 'all')
+    reviews = Review.objects.select_related('product', 'user').order_by('-created_at')
+    if visibility == 'visible':
+        reviews = reviews.filter(is_hidden=False)
+    elif visibility == 'hidden':
+        reviews = reviews.filter(is_hidden=True)
+
+    return render(request, 'manage/review_list.html', {
+        'reviews': reviews,
+        'current_visibility': visibility,
+    })
+
+
+@staff_required
+@require_POST
+def review_toggle_visibility_view(request, id):
+    review = get_object_or_404(Review, id=id)
+    review.is_hidden = not review.is_hidden
+    review.save(update_fields=['is_hidden'])
+    state_str = "hidden from" if review.is_hidden else "visible in"
+    messages.info(request, f"Review by {review.user.email} is now {state_str} the public catalog.")
+    next_url = request.POST.get('next')
+    if next_url:
+        return redirect(next_url)
+    return redirect('manage:review_list')
+
+
+@staff_required
+@require_POST
+def review_delete_view(request, id):
+    review = get_object_or_404(Review, id=id)
+    product_name = review.product.name
+    author_email = review.user.email
+    review.delete()
+    messages.info(request, f"Deleted review by {author_email} on '{product_name}'.")
+    next_url = request.POST.get('next')
+    if next_url:
+        return redirect(next_url)
+    return redirect('manage:review_list')

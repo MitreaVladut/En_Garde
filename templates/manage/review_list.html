@@ -1,0 +1,99 @@
+{% extends 'manage/base_manage.html' %}
+
+{% block title %}Customer Reviews Moderation — Staff Admin{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h3 fw-bold mb-1">Customer Reviews Moderation</h1>
+    <p class="text-muted small mb-0">View, hide/unhide, or permanently delete verified product reviews (Bonus B3).</p>
+  </div>
+
+  <div class="btn-group">
+    <a href="{% url 'manage:review_list' %}?visibility=all" class="btn btn-sm {% if current_visibility == 'all' %}btn-primary{% else %}btn-outline-primary{% endif %}">All</a>
+    <a href="{% url 'manage:review_list' %}?visibility=visible" class="btn btn-sm {% if current_visibility == 'visible' %}btn-primary{% else %}btn-outline-primary{% endif %}">Visible</a>
+    <a href="{% url 'manage:review_list' %}?visibility=hidden" class="btn btn-sm {% if current_visibility == 'hidden' %}btn-primary{% else %}btn-outline-primary{% endif %}">Hidden</a>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm bg-white rounded-3 overflow-hidden">
+  {% if reviews %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light small text-uppercase">
+          <tr>
+            <th>Product</th>
+            <th>Customer</th>
+            <th>Rating</th>
+            <th>Review</th>
+            <th>Status</th>
+            <th>Date</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for rev in reviews %}
+            <tr class="{% if rev.is_hidden %}table-secondary opacity-75{% endif %}">
+              <td style="min-width: 180px;">
+                <a href="{{ rev.product.get_absolute_url }}#reviews" class="fw-semibold text-decoration-none text-dark">
+                  {{ rev.product.name }}
+                </a>
+              </td>
+              <td class="small">
+                <div class="fw-semibold">{{ rev.user.name }}</div>
+                <div class="text-muted" style="font-size: 0.75rem;">{{ rev.user.email }}</div>
+              </td>
+              <td class="text-nowrap text-warning">
+                {% for i in "12345" %}
+                  {% if forloop.counter <= rev.rating %}
+                    <i class="bi bi-star-fill"></i>
+                  {% else %}
+                    <i class="bi bi-star"></i>
+                  {% endif %}
+                {% endfor %}
+                <span class="text-dark small fw-bold ms-1">{{ rev.rating }}/5</span>
+              </td>
+              <td style="max-width: 340px;">
+                {% if rev.title %}<div class="fw-bold small">{{ rev.title }}</div>{% endif %}
+                <div class="small text-secondary">{{ rev.comment }}</div>
+              </td>
+              <td>
+                {% if rev.is_hidden %}
+                  <span class="badge bg-secondary"><i class="bi bi-eye-slash me-1"></i>Hidden</span>
+                {% else %}
+                  <span class="badge bg-success"><i class="bi bi-eye me-1"></i>Visible</span>
+                {% endif %}
+              </td>
+              <td class="small text-muted text-nowrap">{{ rev.created_at|date:"d M Y, H:i" }}</td>
+              <td class="text-end text-nowrap">
+                <form method="post" action="{% url 'manage:review_toggle_visibility' id=rev.id %}" class="d-inline">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm {% if rev.is_hidden %}btn-outline-success{% else %}btn-outline-warning text-dark{% endif %}" title="Toggle visibility">
+                    {% if rev.is_hidden %}
+                      <i class="bi bi-eye me-1"></i>Show
+                    {% else %}
+                      <i class="bi bi-eye-slash me-1"></i>Hide
+                    {% endif %}
+                  </button>
+                </form>
+
+                <form method="post" action="{% url 'manage:review_delete' id=rev.id %}" class="d-inline ms-1" onsubmit="return confirm('Permanently delete this review?');">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete review">
+                    <i class="bi bi-trash me-1"></i>Delete
+                  </button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="p-5 text-center text-muted">
+      <i class="bi bi-chat-square-quote fs-1 d-block mb-2"></i>
+      <p class="mb-0">No customer reviews match this filter.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

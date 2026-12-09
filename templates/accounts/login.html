@@ -55,7 +55,7 @@
         </div>
 
         <div class="text-center mt-4 pt-3 border-top small text-muted">
-          Don't have an account yet? <a href="{% url 'accounts:register' %}" class="fw-semibold text-primary text-decoration-none">Create one</a>
+          Don't have an account yet? <a href="{% url 'accounts:register' %}{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}" class="fw-semibold text-primary text-decoration-none">Create one</a>
         </div>
       </div>
     </div>

@@ -5,7 +5,7 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 from django.core.files.base import ContentFile
 from apps.accounts.models import User, Address
-from apps.catalog.models import Category, Product, Variant, ProductAttribute, ProductImage
+from apps.catalog.models import Category, Product, Variant, ProductAttribute, ProductImage, Review
 from apps.orders.models import DeliveryMethod, DiscountCode, Order, OrderItem
 
 
@@ -72,25 +72,23 @@ class Command(BaseCommand):
             defaults={'cost': Decimal('12.00'), 'estimated_days': '1-2 days'}
         )
 
-        # 3. Discount Codes (B5 specification)
-        DiscountCode.objects.get_or_create(
+        # 3. Discount Codes (B5 specification — always ensure active expiry & uses)
+        DiscountCode.objects.update_or_create(
             code='WELCOME10',
             defaults={
                 'type': 'percentage',
                 'value': Decimal('10.00'),
                 'expires_at': timezone.now() + timedelta(days=90),
                 'max_uses': 200,
-                'used_count': 5,
             }
         )
-        DiscountCode.objects.get_or_create(
+        DiscountCode.objects.update_or_create(
             code='FENCER15',
             defaults={
                 'type': 'fixed',
                 'value': Decimal('15.00'),
                 'expires_at': timezone.now() + timedelta(days=60),
                 'max_uses': 100,
-                'used_count': 12,
             }
         )
 
@@ -787,6 +785,41 @@ class Command(BaseCommand):
                     variant_label=v_glove.label,
                     unit_price=v_glove.price,
                     quantity=1
+                )
+
+        # 7. Seed sample verified reviews for Ana Popescu's purchased products (Bonus B3)
+        sample_reviews = [
+            (
+                'apex-350n-fencing-jacket-womens',
+                5,
+                'Excellent fit and breathability for club training',
+                'Wore this for three weeks of intensive foil bouts. Comfortable stretch around the shoulders and sturdy Velcro collar.',
+            ),
+            (
+                '350n-fencing-mask-foil-epee',
+                5,
+                'Clear visibility and comfortable padding',
+                'Mesh visibility is great under salle lighting and the bib sits securely without chafing.',
+            ),
+            (
+                'padded-fencing-glove-anti-slip-grip',
+                4,
+                'Solid grip on Visconti handle',
+                'Anti-slip palm dots hold the pistol grip very well even during long 15-touch bouts.',
+            ),
+        ]
+        for rev_slug, rev_rating, rev_title, rev_comment in sample_reviews:
+            prod = Product.objects.filter(slug=rev_slug).first()
+            if prod:
+                Review.objects.get_or_create(
+                    product=prod,
+                    user=customer_user,
+                    defaults={
+                        'rating': rev_rating,
+                        'title': rev_title,
+                        'comment': rev_comment,
+                        'is_hidden': False,
+                    }
                 )
 
         self.stdout.write(self.style.SUCCESS(

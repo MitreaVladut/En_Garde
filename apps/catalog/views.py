@@ -8,8 +8,23 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import JsonResponse, HttpResponseRedirect
 from django.urls import reverse
 
-from .models import Category, Product, Variant, ProductAttribute, WishlistItem
+from .models import Category, Product, Variant, ProductAttribute, WishlistItem, Review
 from apps.cart.utils import get_or_create_cart
+
+
+def user_has_purchased_product(user, product):
+    """
+    Bonus B3: Verify that the user has at least one confirmed order (Paid, Shipped, or Delivered)
+    containing a variant of this product.
+    """
+    if not user or not user.is_authenticated:
+        return False
+    from apps.orders.models import Order, OrderItem
+    return OrderItem.objects.filter(
+        order__user=user,
+        order__status__in=[Order.Status.PAID, Order.Status.SHIPPED, Order.Status.DELIVERED],
+        variant__product=product,
+    ).exists()
 
 
 class ProductListView(ListView):
@@ -202,7 +217,56 @@ class ProductDetailView(DetailView):
                 variant=variants[0]
             ).exists()
 
+        # B3 Reviews & Ratings context
+        context['reviews'] = product.reviews.filter(is_hidden=False).select_related('user')
+        context['can_review'] = user_has_purchased_product(self.request.user, product)
+        context['user_review'] = (
+            product.reviews.filter(user=self.request.user).first()
+            if self.request.user.is_authenticated else None
+        )
+
         return context
+
+
+class ProductReviewSubmitView(LoginRequiredMixin, View):
+    """Bonus B3: Submit or update a review — strictly restricted to verified purchasers."""
+    def post(self, request, slug):
+        from django.http import HttpResponseForbidden
+
+        product = get_object_or_404(Product, slug=slug, is_active=True)
+        if not user_has_purchased_product(request.user, product):
+            return HttpResponseForbidden("Only customers who purchased this product may leave a review.")
+
+        try:
+            rating = int(request.POST.get('rating', 0))
+        except (TypeError, ValueError):
+            rating = 0
+
+        title = request.POST.get('title', '').strip()[:120]
+        comment = request.POST.get('comment', '').strip()
+
+        if rating < 1 or rating > 5:
+            messages.error(request, "Please select a star rating between 1 and 5.")
+            return redirect(f"{product.get_absolute_url()}#reviews")
+
+        if len(comment) < 3:
+            messages.error(request, "Please write a short review comment (at least 3 characters).")
+            return redirect(f"{product.get_absolute_url()}#reviews")
+
+        review, created = Review.objects.update_or_create(
+            product=product,
+            user=request.user,
+            defaults={
+                'rating': rating,
+                'title': title,
+                'comment': comment,
+            }
+        )
+        if created:
+            messages.success(request, "Thank you! Your verified review has been published.")
+        else:
+            messages.success(request, "Your review has been updated.")
+        return redirect(f"{product.get_absolute_url()}#reviews")
 
 
 class ProductSearchView(ListView):

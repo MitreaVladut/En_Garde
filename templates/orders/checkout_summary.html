@@ -75,8 +75,33 @@
           </table>
         </div>
 
-        <!-- Financial Breakdown -->
-        <div class="row justify-content-end mb-4">
+        <!-- Financial Breakdown & Coupon Box -->
+        <div class="row justify-content-between align-items-start g-3 mb-4">
+          <div class="col-12 col-md-6">
+            <div class="p-3 bg-light rounded-3 border">
+              <label class="form-label fw-bold small text-uppercase mb-2">Discount Code (B5)</label>
+              <form method="post" action="{% url 'cart:cart_discount' %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'orders:checkout_summary' %}">
+                <div class="input-group input-group-sm">
+                  <input type="text" name="code" class="form-control" placeholder="WELCOME10 or FENCER15" value="{{ discount_code.code|default:'' }}">
+                  <button class="btn btn-outline-primary" type="submit">{% if discount_code %}Update{% else %}Apply{% endif %}</button>
+                </div>
+              </form>
+              {% if discount_code %}
+                <div class="d-flex justify-content-between align-items-center mt-2">
+                  <span class="small text-success fw-semibold"><i class="bi bi-tag-fill me-1"></i>{{ discount_code.code }} active (-€{{ discount_amount }})</span>
+                  <form method="post" action="{% url 'cart:cart_discount' %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="remove">
+                    <input type="hidden" name="next" value="{% url 'orders:checkout_summary' %}">
+                    <button type="submit" class="btn btn-sm btn-link text-danger p-0 text-decoration-none">Remove</button>
+                  </form>
+                </div>
+              {% endif %}
+            </div>
+          </div>
+
           <div class="col-12 col-md-5">
             <div class="d-flex justify-content-between mb-2 small">
               <span class="text-muted">Items Subtotal:</span>

@@ -150,12 +150,19 @@
                 {% if applied_discount %}Update{% else %}Apply{% endif %}
               </button>
             </div>
-            {% if applied_discount %}
-              <div class="small text-success mt-1">Code applied: {{ applied_discount.code }}</div>
-            {% else %}
-              <div class="form-text small">Try code <code>WELCOME10</code> (10% off) or <code>FENCER15</code> (€15 off)</div>
-            {% endif %}
           </form>
+          {% if applied_discount %}
+            <div class="d-flex justify-content-between align-items-center mt-2">
+              <span class="small text-success fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Code applied: {{ applied_discount.code }}</span>
+              <form method="post" action="{% url 'cart:cart_discount' %}" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="remove">
+                <button type="submit" class="btn btn-sm btn-link text-danger p-0 text-decoration-none">Remove</button>
+              </form>
+            </div>
+          {% else %}
+            <div class="form-text small mt-1">Try code <code>WELCOME10</code> (10% off) or <code>FENCER15</code> (€15 off)</div>
+          {% endif %}
         </div>
       </div>
     </div>

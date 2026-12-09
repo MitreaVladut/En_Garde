@@ -58,6 +58,15 @@ class Product(models.Model):
     def total_available_stock(self):
         return sum(v.get_available_stock() for v in self.variants.all())
 
+    @property
+    def average_rating(self):
+        avg = self.reviews.filter(is_hidden=False).aggregate(avg=models.Avg('rating'))['avg']
+        return round(float(avg), 1) if avg is not None else None
+
+    @property
+    def visible_review_count(self):
+        return self.reviews.filter(is_hidden=False).count()
+
 
 class Variant(models.Model):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='variants')
@@ -153,3 +162,24 @@ class WishlistItem(models.Model):
 
     def __str__(self):
         return f"{self.user.email} - {self.variant}"
+
+
+class Review(models.Model):
+    """Bonus B3: Product reviews restricted to customers who purchased the product."""
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='reviews')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='reviews')
+    rating = models.PositiveSmallIntegerField()
+    title = models.CharField(max_length=120, blank=True, default='')
+    comment = models.TextField()
+    is_hidden = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Review'
+        verbose_name_plural = 'Reviews'
+        unique_together = ('product', 'user')
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.product.name} — {self.rating}/5 by {self.user.email}"

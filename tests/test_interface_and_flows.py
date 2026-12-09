@@ -430,7 +430,7 @@ def test_17_two_buyers_last_unit_only_one_succeeds(test_data):
     # Buyer 1 checks out first -> succeeds and reserves the last unit
     resp1 = c1.post(reverse('orders:checkout_pay'))
     assert resp1.status_code == 302
-    assert '/checkout/success/' in resp1.url
+    assert '/payments/checkout/' in resp1.url or '/checkout/success/' in resp1.url
     assert Order.objects.filter(user=buyer1).count() == 1
     assert last_unit_variant.get_available_stock() == 0
 
@@ -480,3 +480,170 @@ def test_18_transactional_email_sent_on_paid_webhook(client, mailoutbox, test_da
     assert len(mailoutbox) == 1
     assert 'EG-8899' in mailoutbox[0].subject
     assert test_data['customer'].email in mailoutbox[0].to
+
+
+@pytest.mark.django_db
+def test_19_sandbox_card_checkout_approved_and_declined(client, mailoutbox, test_data):
+    """Test A6, A7 & B6: Interactive card checkout declines 4000...0002 and approves 4242...4242 via webhook."""
+    variant = test_data['v1']
+    initial_stock = variant.stock
+    customer = test_data['customer']
+    client.force_login(customer)
+
+    order = Order.objects.create(
+        number='EG-8910',
+        user=customer,
+        status=Order.Status.NEW,
+        delivery_method=test_data['delivery'],
+        subtotal=Decimal('65.00'),
+        shipping_cost=Decimal('5.00'),
+        total=Decimal('70.00'),
+        shipping_full_name='Customer Test',
+        shipping_street='Test St',
+        shipping_city='Bucharest',
+        shipping_postal_code='010101',
+    )
+    StockReservation.objects.create(
+        order=order,
+        variant=variant,
+        quantity=1,
+        expires_at=timezone.now() + timedelta(minutes=30),
+        state='active',
+    )
+
+    pay_url = reverse('payments:sandbox_checkout', kwargs={'number': order.number})
+
+    # 1. Declined card leaves order New (Unpaid) and does not decrement stock
+    resp_declined = client.post(pay_url, {
+        'cardholder_name': 'Customer Test',
+        'card_number': '4000 0000 0000 0002',
+        'expiry': '12/29',
+        'cvc': '123',
+    })
+    assert resp_declined.status_code == 200
+    assert b'declined' in resp_declined.content.lower()
+    order.refresh_from_db()
+    variant.refresh_from_db()
+    assert order.status == Order.Status.NEW
+    assert variant.stock == initial_stock
+    assert len(mailoutbox) == 0
+
+    # 2. Approved test card 4242 4242 4242 4242 triggers webhook -> Paid, stock -1, email sent
+    resp_ok = client.post(pay_url, {
+        'cardholder_name': 'Customer Test',
+        'card_number': '4242 4242 4242 4242',
+        'expiry': '12/29',
+        'cvc': '424',
+    })
+    assert resp_ok.status_code == 302
+    assert reverse('orders:checkout_success', kwargs={'number': order.number}) in resp_ok.url
+    order.refresh_from_db()
+    variant.refresh_from_db()
+    assert order.status == Order.Status.PAID
+    assert variant.stock == initial_stock - 1
+    assert len(mailoutbox) == 1
+
+
+@pytest.mark.django_db
+def test_20_checkout_saved_address_with_discount_code(client, test_data):
+    """Test A5 & B5: Selecting an existing saved address after applying a discount code proceeds smoothly."""
+    from apps.accounts.models import Address
+
+    customer = test_data['customer']
+    saved_addr = Address.objects.create(
+        user=customer,
+        full_name='Customer Saved',
+        street='Saved Street 10',
+        city='Bucharest',
+        postal_code='010101',
+        country='Romania',
+        is_default=True,
+    )
+    client.force_login(customer)
+
+    # Add item and apply WELCOME10 discount
+    client.post(reverse('cart:cart_add'), {'variant_id': test_data['v1'].id, 'quantity': 1})
+    client.post(reverse('cart:cart_discount'), {'code': 'WELCOME10'})
+
+    # Step 1: Submit existing saved address without filling new-address inputs
+    resp_addr = client.post(reverse('orders:checkout_address'), {'address_id': str(saved_addr.id)})
+    assert resp_addr.status_code == 302
+    assert resp_addr.url == reverse('orders:checkout_delivery')
+
+    # Step 2: Delivery
+    resp_deliv = client.post(reverse('orders:checkout_delivery'), {'delivery_method_id': test_data['delivery'].id})
+    assert resp_deliv.status_code == 302
+    assert resp_deliv.url == reverse('orders:checkout_summary')
+
+    # Step 3: Summary shows discount applied
+    resp_sum = client.get(reverse('orders:checkout_summary'))
+    assert resp_sum.status_code == 200
+    assert b'WELCOME10' in resp_sum.content
+
+    # Step 4: Proceed to payment page
+    resp_pay = client.post(reverse('orders:checkout_pay'))
+    assert resp_pay.status_code == 302
+    assert '/payments/checkout/' in resp_pay.url
+
+
+@pytest.mark.django_db
+def test_21_reviews_verified_buyer_only_and_admin_moderation(client, test_data):
+    """Test B3: Only verified buyers can review a product; staff can hide/unhide and delete reviews."""
+    from apps.catalog.models import Review
+    from apps.orders.models import OrderItem
+
+    variant = test_data['v1']
+    product = variant.product
+    customer = test_data['customer']
+    staff = test_data['staff']
+    review_url = reverse('catalog:product_review_submit', kwargs={'slug': product.slug})
+
+    # 1. Customer has NOT purchased product yet -> 403 Forbidden
+    client.force_login(customer)
+    resp_blocked = client.post(review_url, {'rating': 5, 'title': 'Unverified', 'comment': 'Should be blocked'})
+    assert resp_blocked.status_code == 403
+    assert Review.objects.filter(product=product).count() == 0
+
+    # 2. Customer completes a Paid order for this product -> allowed to review
+    paid_order = Order.objects.create(
+        number='EG-8950',
+        user=customer,
+        status=Order.Status.PAID,
+        delivery_method=test_data['delivery'],
+        subtotal=Decimal('65.00'),
+        shipping_cost=Decimal('5.00'),
+        total=Decimal('70.00'),
+        shipping_full_name='Customer',
+        shipping_street='St 1',
+        shipping_city='Bucharest',
+        shipping_postal_code='010101',
+    )
+    OrderItem.objects.create(
+        order=paid_order,
+        variant=variant,
+        product_name=product.name,
+        variant_label=variant.label,
+        unit_price=variant.price,
+        quantity=1,
+    )
+
+    resp_allowed = client.post(review_url, {
+        'rating': 5,
+        'title': 'Tournament ready!',
+        'comment': 'Great balance and crisp tip response.',
+    })
+    assert resp_allowed.status_code == 302
+    rev = Review.objects.get(product=product, user=customer)
+    assert product.average_rating == 5.0
+
+    # 3. Admin hides review -> average_rating hides it; admin deletes review -> removed from DB
+    client.force_login(staff)
+    resp_hide = client.post(reverse('manage:review_toggle_visibility', kwargs={'id': rev.id}))
+    assert resp_hide.status_code == 302
+    rev.refresh_from_db()
+    assert rev.is_hidden is True
+    assert product.average_rating is None
+
+    resp_del = client.post(reverse('manage:review_delete', kwargs={'id': rev.id}))
+    assert resp_del.status_code == 302
+    assert not Review.objects.filter(id=rev.id).exists()
