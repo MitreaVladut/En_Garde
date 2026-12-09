@@ -63,7 +63,7 @@
         </form>
 
         <div class="text-center mt-4 pt-3 border-top small text-muted">
-          Already have an account? <a href="{% url 'accounts:login' %}" class="fw-semibold text-primary text-decoration-none">Log in here</a>
+          Already have an account? <a href="{% url 'accounts:login' %}{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}" class="fw-semibold text-primary text-decoration-none">Log in here</a>
         </div>
       </div>
     </div>

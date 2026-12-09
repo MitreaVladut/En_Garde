@@ -27,6 +27,10 @@ def checkout_address_view(request):
 
     addresses = Address.objects.filter(user=request.user)
 
+    selected_address_id = request.session.get('checkout_address_id')
+    if selected_address_id and not addresses.filter(id=selected_address_id).exists():
+        selected_address_id = None
+
     if request.method == 'POST':
         address_id = request.POST.get('address_id')
         if address_id == 'new':
@@ -37,6 +41,9 @@ def checkout_address_view(request):
                 new_addr.save()
                 request.session['checkout_address_id'] = new_addr.id
                 return redirect('orders:checkout_delivery')
+            else:
+                selected_address_id = 'new'
+                messages.error(request, "Please fill in all required shipping address fields.")
         elif address_id:
             addr = get_object_or_404(Address, id=address_id, user=request.user)
             request.session['checkout_address_id'] = addr.id
@@ -46,7 +53,6 @@ def checkout_address_view(request):
     else:
         form = AddressForm()
 
-    selected_address_id = request.session.get('checkout_address_id')
     if not selected_address_id:
         default_addr = addresses.filter(is_default=True).first() or addresses.first()
         if default_addr:
@@ -212,10 +218,13 @@ def checkout_pay_view(request):
         shipping_cost = delivery_method.cost
         total = max(Decimal('0.00'), subtotal - discount_amount + shipping_cost)
 
-        # Generate unique order number (EG-XXXX)
+        # Generate collision-safe unique order number (EG-XXXX)
         last_order = Order.objects.order_by('-id').first()
-        next_num = 1043 if not last_order else 1040 + last_order.id + 1
+        next_num = 1043 if not last_order else max(1043, 1040 + last_order.id + 1)
         order_number = f"EG-{next_num}"
+        while Order.objects.filter(number=order_number).exists():
+            next_num += 1
+            order_number = f"EG-{next_num}"
 
         # Create Order (Status: New)
         order = Order.objects.create(
@@ -314,9 +323,8 @@ def checkout_pay_view(request):
             messages.error(request, f"Could not initialize Stripe Checkout session: {exc}")
             return redirect('orders:checkout_summary')
 
-    # Sandbox fallback when placeholder Stripe keys are used (local dev / automated tests)
-    messages.success(request, f"Order #{order.number} has been created!")
-    return redirect('orders:checkout_success', number=order.number)
+    # Sandbox Hosted Checkout UI when placeholder Stripe keys are used (lets user enter test card!)
+    return redirect('payments:sandbox_checkout', number=order.number)
 
 
 @login_required

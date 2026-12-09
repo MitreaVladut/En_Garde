@@ -1,0 +1,206 @@
+{% extends 'base.html' %}
+
+{% block title %}Stripe Test Checkout · Order #{{ order.number }} — En Garde Gear{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="row justify-content-center">
+    <div class="col-12 col-xl-10">
+      {% include 'orders/checkout_stepper.html' with step=4 %}
+
+      <div class="card border-0 shadow rounded-4 overflow-hidden bg-white">
+        <div class="row g-0">
+          <!-- Left Column: Order Summary (Stripe Hosted Checkout Style) -->
+          <div class="col-12 col-lg-5 p-4 p-md-5 text-white" style="background: linear-gradient(160deg, #091224 0%, #1e293b 100%);">
+            <div class="d-flex align-items-center justify-content-between mb-4">
+              <a href="{% url 'orders:checkout_cancel' number=order.number %}" class="text-light text-decoration-none small opacity-75">
+                <i class="bi bi-arrow-left me-1"></i>Cancel &amp; Release Stock
+              </a>
+              <span class="badge bg-warning text-dark fw-bold px-2 py-1">STRIPE TEST MODE</span>
+            </div>
+
+            <div class="text-uppercase small text-info fw-semibold mb-1">En Garde Gear · Order #{{ order.number }}</div>
+            <div class="display-6 fw-bold mb-4">€{{ order.total }}</div>
+
+            <div class="border-top border-secondary pt-3 mb-3">
+              {% for item in items %}
+                <div class="d-flex justify-content-between align-items-start mb-3 small">
+                  <div class="pe-2">
+                    <div class="fw-semibold text-white">{{ item.product_name }}</div>
+                    <div class="text-light opacity-75" style="font-size: 0.78rem;">{{ item.variant_label }} &times; {{ item.quantity }}</div>
+                  </div>
+                  <div class="fw-semibold">€{{ item.line_total }}</div>
+                </div>
+              {% endfor %}
+            </div>
+
+            <div class="border-top border-secondary pt-3 small">
+              <div class="d-flex justify-content-between mb-1 opacity-75">
+                <span>Subtotal</span>
+                <span>€{{ order.subtotal }}</span>
+              </div>
+              {% if order.discount > 0 %}
+                <div class="d-flex justify-content-between mb-1 text-warning">
+                  <span>Discount{% if order.discount_code %} ({{ order.discount_code.code }}){% endif %}</span>
+                  <span>- €{{ order.discount }}</span>
+                </div>
+              {% endif %}
+              <div class="d-flex justify-content-between mb-2 opacity-75">
+                <span>Shipping ({{ order.delivery_method.name }})</span>
+                <span>€{{ order.shipping_cost }}</span>
+              </div>
+              <div class="d-flex justify-content-between fw-bold fs-6 pt-2 border-top border-secondary">
+                <span>Total due</span>
+                <span>€{{ order.total }}</span>
+              </div>
+            </div>
+
+            <div class="mt-4 p-3 rounded-3 small" style="background: rgba(255,255,255,0.08);">
+              <div class="fw-bold text-warning mb-1"><i class="bi bi-credit-card me-1"></i>Official Stripe Test Cards:</div>
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span>Approved: <code>4242 4242 4242 4242</code></span>
+                <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" style="font-size: 0.72rem;" onclick="fillTestCard('4242 4242 4242 4242')">Fill</button>
+              </div>
+              <div class="d-flex justify-content-between align-items-center">
+                <span>Declined: <code>4000 0000 0000 0002</code></span>
+                <button type="button" class="btn btn-sm btn-outline-warning py-0 px-2" style="font-size: 0.72rem;" onclick="fillTestCard('4000 0000 0000 0002')">Fill</button>
+              </div>
+              <div class="opacity-75 mt-1" style="font-size: 0.74rem;">Use any future expiry (e.g. <code>12/29</code>) and any 3-digit CVC (e.g. <code>424</code>).</div>
+            </div>
+          </div>
+
+          <!-- Right Column: Card Entry Form -->
+          <div class="col-12 col-lg-7 p-4 p-md-5">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+              <h2 class="h4 fw-bold mb-0">Pay with card</h2>
+              <div class="text-muted fs-5">
+                <i class="bi bi-credit-card-2-front text-primary me-1"></i>
+                <i class="bi bi-shield-lock text-success"></i>
+              </div>
+            </div>
+            <p class="text-muted small mb-4">
+              Order <strong>#{{ order.number }}</strong> is currently <span class="badge bg-warning text-dark">New (Unpaid)</span> with stock reserved for 30 minutes.
+            </p>
+
+            {% if card_error %}
+              <div class="alert alert-danger d-flex align-items-center gap-2 small" role="alert">
+                <i class="bi bi-exclamation-octagon-fill fs-5"></i>
+                <div>
+                  <strong>Payment failed:</strong> {{ card_error }}
+                  <div class="text-muted" style="font-size: 0.78rem;">Order #{{ order.number }} remains <strong>New (Unpaid)</strong>.</div>
+                </div>
+              </div>
+            {% endif %}
+
+            <form method="post" action="{% url 'payments:sandbox_checkout' number=order.number %}" novalidate>
+              {% csrf_token %}
+
+              <div class="mb-3">
+                <label class="form-label small fw-semibold text-secondary">Email</label>
+                <input type="email" class="form-control bg-light" value="{{ request.user.email }}" readonly>
+              </div>
+
+              <div class="mb-3">
+                <label for="cardNumberInput" class="form-label small fw-semibold text-secondary">Card Information</label>
+                <div class="input-group">
+                  <span class="input-group-text bg-white"><i class="bi bi-credit-card text-primary"></i></span>
+                  <input
+                    type="text"
+                    name="card_number"
+                    id="cardNumberInput"
+                    class="form-control"
+                    placeholder="4242 4242 4242 4242"
+                    maxlength="23"
+                    autocomplete="cc-number"
+                    value="{{ form_values.card_number }}"
+                    oninput="formatCardNumber(this)"
+                    required
+                  >
+                </div>
+              </div>
+
+              <div class="row g-2 mb-3">
+                <div class="col-6">
+                  <label for="expiryInput" class="form-label small fw-semibold text-secondary">Expiry Date (MM/YY)</label>
+                  <input
+                    type="text"
+                    name="expiry"
+                    id="expiryInput"
+                    class="form-control"
+                    placeholder="12/29"
+                    maxlength="5"
+                    autocomplete="cc-exp"
+                    value="{{ form_values.expiry }}"
+                    oninput="formatExpiry(this)"
+                    required
+                  >
+                </div>
+                <div class="col-6">
+                  <label for="cvcInput" class="form-label small fw-semibold text-secondary">CVC</label>
+                  <input
+                    type="text"
+                    name="cvc"
+                    id="cvcInput"
+                    class="form-control"
+                    placeholder="424"
+                    maxlength="4"
+                    autocomplete="cc-csc"
+                    value="{{ form_values.cvc }}"
+                    required
+                  >
+                </div>
+              </div>
+
+              <div class="mb-4">
+                <label for="holderInput" class="form-label small fw-semibold text-secondary">Cardholder Name</label>
+                <input
+                  type="text"
+                  name="cardholder_name"
+                  id="holderInput"
+                  class="form-control"
+                  placeholder="Full name on card"
+                  value="{{ form_values.cardholder_name }}"
+                  required
+                >
+              </div>
+
+              <button type="submit" class="btn btn-primary btn-lg w-100 fw-bold py-2 shadow-sm">
+                <i class="bi bi-lock-fill me-1"></i>Pay €{{ order.total }}
+              </button>
+
+              <div class="text-center text-muted small mt-3" style="font-size: 0.78rem;">
+                <i class="bi bi-shield-check text-success me-1"></i>
+                Simulated Stripe Checkout · Dispatches signature-verified <code>checkout.session.completed</code> webhook on approval.
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function formatCardNumber(input) {
+    const digits = input.value.replace(/\D/g, '').slice(0, 16);
+    input.value = digits.replace(/(\d{4})(?=\d)/g, '$1 ');
+  }
+
+  function formatExpiry(input) {
+    const digits = input.value.replace(/\D/g, '').slice(0, 4);
+    if (digits.length >= 3) {
+      input.value = digits.slice(0, 2) + '/' + digits.slice(2);
+    } else {
+      input.value = digits;
+    }
+  }
+
+  function fillTestCard(cardNumber) {
+    document.getElementById('cardNumberInput').value = cardNumber;
+    const exp = document.getElementById('expiryInput');
+    const cvc = document.getElementById('cvcInput');
+    if (!exp.value) exp.value = '12/29';
+    if (!cvc.value) cvc.value = '424';
+  }
+</script>
+{% endblock %}

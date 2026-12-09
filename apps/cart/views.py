@@ -130,11 +130,25 @@ def cart_remove_view(request, item_id):
 @require_POST
 def cart_discount_view(request):
     # Requirement B5: Discount codes with expiry and max uses, validated on server
+    from django.utils.http import url_has_allowed_host_and_scheme
+
+    next_url = request.POST.get('next', '')
+    redirect_target = (
+        next_url
+        if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()})
+        else 'cart:cart_detail'
+    )
+
+    if request.POST.get('action') == 'remove':
+        request.session.pop('discount_code', None)
+        messages.info(request, "Discount code removed.")
+        return redirect(redirect_target)
+
     code = request.POST.get('code', '').strip().upper()
     if not code:
         request.session.pop('discount_code', None)
         messages.info(request, "Discount code removed.")
-        return redirect('cart:cart_detail')
+        return redirect(redirect_target)
 
     discount = DiscountCode.objects.filter(code__iexact=code).first()
     if discount and discount.is_valid:
@@ -144,4 +158,4 @@ def cart_discount_view(request):
         request.session.pop('discount_code', None)
         messages.error(request, f"Invalid or expired discount code '{code}'.")
 
-    return redirect('cart:cart_detail')
+    return redirect(redirect_target)

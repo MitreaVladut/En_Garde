@@ -18,9 +18,12 @@ def register_view(request):
         form = RegisterForm(request.POST)
         if form.is_valid():
             old_session_key = request.session.session_key
+            saved_discount = request.session.get('discount_code')
             user = form.save()
             # Log in the new user
             login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+            if saved_discount:
+                request.session['discount_code'] = saved_discount
             # Merge guest session cart if present (Requirement A3)
             merge_guest_cart(request, user, old_session_key=old_session_key)
             messages.success(request, f'Welcome to En Garde Gear, {user.name}!')
@@ -42,8 +45,11 @@ def login_view(request):
         form = LoginForm(request.POST)
         if form.is_valid():
             old_session_key = request.session.session_key
+            saved_discount = request.session.get('discount_code')
             user = form.get_user()
             login(request, user)
+            if saved_discount:
+                request.session['discount_code'] = saved_discount
             # Requirement A3: Merge guest session cart into user cart at login
             merge_guest_cart(request, user, old_session_key=old_session_key)
             messages.success(request, f'Welcome back, {user.name}!')

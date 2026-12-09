@@ -13,17 +13,17 @@
         <h2 class="h4 fw-bold mb-3">Select Shipping Address</h2>
         <p class="text-muted small mb-4">Where should we deliver your fencing equipment?</p>
 
-        <form method="post" action="{% url 'orders:checkout_address' %}">
+        <form method="post" action="{% url 'orders:checkout_address' %}" id="checkoutAddressForm" novalidate>
           {% csrf_token %}
 
           {% if addresses %}
             <div class="row g-3 mb-4">
               {% for addr in addresses %}
                 <div class="col-12 col-md-6">
-                  <div class="card h-100 p-3 border rounded-3 position-relative address-select-card {% if selected_address_id == addr.id %}border-primary bg-light{% endif %}">
+                  <div class="card h-100 p-3 border rounded-3 position-relative address-select-card {% if selected_address_id == addr.id %}border-primary bg-light{% endif %}" style="cursor: pointer;" onclick="selectAddressRadio('addr_{{ addr.id }}')">
                     <div class="form-check">
-                      <input class="form-check-input" type="radio" name="address_id" id="addr_{{ addr.id }}" value="{{ addr.id }}" {% if selected_address_id == addr.id %}checked{% endif %}>
-                      <label class="form-check-label w-100" for="addr_{{ addr.id }}">
+                      <input class="form-check-input address-radio" type="radio" name="address_id" id="addr_{{ addr.id }}" value="{{ addr.id }}" {% if selected_address_id == addr.id %}checked{% endif %}>
+                      <label class="form-check-label w-100" for="addr_{{ addr.id }}" style="cursor: pointer;">
                         <div class="d-flex justify-content-between align-items-center mb-1">
                           <span class="fw-bold">{{ addr.full_name }}</span>
                           {% if addr.is_default %}
@@ -44,36 +44,41 @@
           {% endif %}
 
           <!-- Option to enter new address -->
-          <div class="border rounded-3 p-3 mb-4 bg-white">
+          <div class="border rounded-3 p-3 mb-4 bg-white address-select-card {% if not addresses or selected_address_id == 'new' %}border-primary{% endif %}">
             <div class="form-check mb-2">
-              <input class="form-check-input" type="radio" name="address_id" id="addr_new" value="new" {% if not addresses %}checked{% endif %} data-bs-toggle="collapse" data-bs-target="#newAddressFields" aria-expanded="{% if not addresses %}true{% else %}false{% endif %}">
-              <label class="form-check-label fw-bold" for="addr_new">
+              <input class="form-check-input address-radio" type="radio" name="address_id" id="addr_new" value="new" {% if not addresses or selected_address_id == 'new' %}checked{% endif %}>
+              <label class="form-check-label fw-bold" for="addr_new" style="cursor: pointer;">
                 Enter a new shipping address
               </label>
             </div>
 
-            <div class="collapse {% if not addresses %}show{% endif %} pt-3 border-top mt-2" id="newAddressFields">
+            <div class="collapse {% if not addresses or selected_address_id == 'new' or form.errors %}show{% endif %} pt-3 border-top mt-2" id="newAddressFields">
               <div class="mb-3">
                 <label class="form-label small fw-semibold">Recipient Full Name</label>
                 {{ form.full_name }}
+                {% if form.full_name.errors %}<div class="text-danger small mt-1">{{ form.full_name.errors.0 }}</div>{% endif %}
               </div>
               <div class="mb-3">
                 <label class="form-label small fw-semibold">Street & House/Apt</label>
                 {{ form.street }}
+                {% if form.street.errors %}<div class="text-danger small mt-1">{{ form.street.errors.0 }}</div>{% endif %}
               </div>
               <div class="row g-2 mb-3">
                 <div class="col-8">
                   <label class="form-label small fw-semibold">City</label>
                   {{ form.city }}
+                  {% if form.city.errors %}<div class="text-danger small mt-1">{{ form.city.errors.0 }}</div>{% endif %}
                 </div>
                 <div class="col-4">
                   <label class="form-label small fw-semibold">Postal Code</label>
                   {{ form.postal_code }}
+                  {% if form.postal_code.errors %}<div class="text-danger small mt-1">{{ form.postal_code.errors.0 }}</div>{% endif %}
                 </div>
               </div>
               <div class="mb-2">
                 <label class="form-label small fw-semibold">Country</label>
                 {{ form.country }}
+                {% if form.country.errors %}<div class="text-danger small mt-1">{{ form.country.errors.0 }}</div>{% endif %}
               </div>
             </div>
           </div>
@@ -91,4 +96,49 @@
     </div>
   </div>
 </div>
+
+<script>
+  function syncNewAddressFields() {
+    const newRadio = document.getElementById('addr_new');
+    const collapseEl = document.getElementById('newAddressFields');
+    if (!newRadio || !collapseEl) return;
+
+    const isNew = newRadio.checked;
+    const inputs = collapseEl.querySelectorAll('input, select, textarea');
+    inputs.forEach(el => {
+      el.disabled = !isNew;
+      if (!isNew) el.removeAttribute('required');
+    });
+
+    if (isNew) {
+      collapseEl.classList.add('show');
+    } else {
+      collapseEl.classList.remove('show');
+    }
+
+    document.querySelectorAll('.address-select-card').forEach(card => {
+      const radio = card.querySelector('.address-radio');
+      if (radio && radio.checked) {
+        card.classList.add('border-primary', 'bg-light');
+      } else {
+        card.classList.remove('border-primary', 'bg-light');
+      }
+    });
+  }
+
+  function selectAddressRadio(radioId) {
+    const radio = document.getElementById(radioId);
+    if (radio) {
+      radio.checked = true;
+      syncNewAddressFields();
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.address-radio').forEach(r => {
+      r.addEventListener('change', syncNewAddressFields);
+    });
+    syncNewAddressFields();
+  });
+</script>
 {% endblock %}
