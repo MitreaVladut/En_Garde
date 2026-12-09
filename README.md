@@ -122,6 +122,7 @@ To inspect transactional order confirmation emails in Mailtrap:
 | :--- | :--- | :---: | :--- |
 | **B1** | Filtered search | 5 | Combinable filters (category, weapon type, certification, price range, in-stock) + sorting by price/date; all filters preserved in URL query parameters across pagination. |
 | **B2** | Recommendations | 4 | "Compatible with" and "Similar" items computed from past order co-purchase counts (`OrderItem`), `weapon_type` attributes, and shared categories. |
+| **B3** | Reviews & ratings | 4 | Verified-purchase-only product reviews (1–5 stars + comment), average rating displayed on catalog & product pages, and staff moderation (`/manage/reviews/`) to hide/unhide or delete reviews. |
 | **B5** | Discount codes | 3 | Percentage (`WELCOME10`) and fixed (`FENCER15`) server-validated codes with expiry date and max-use tracking. |
 | **B6** | Transactional email | 5 | HTML + plain-text order confirmation email sent via Mailtrap SMTP when Stripe webhook confirms payment (`Paid`). |
 | **B7** | Wishlist | 2 | Authenticated favourites list (`/wishlist/`) with toggle and one-click "Move to Cart". |

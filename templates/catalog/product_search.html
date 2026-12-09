@@ -53,6 +53,9 @@
                 </a>
               </h6>
               <p class="card-text text-muted small flex-grow-1 line-clamp-2 mb-2" style="font-size: 0.82rem; min-height: 2.4rem;">
+                {% if product.average_rating %}
+                  <span class="text-warning fw-bold me-1"><i class="bi bi-star-fill"></i> {{ product.average_rating }} ({{ product.visible_review_count }}) ·</span>
+                {% endif %}
                 {{ product.description|truncatewords:12 }}
               </p>
 

@@ -28,4 +28,9 @@ urlpatterns = [
     path('orders/', views.order_list_view, name='order_list'),
     path('orders/<str:number>/', views.order_detail_view, name='order_detail'),
     path('orders/<str:number>/status/', views.order_status_update_view, name='order_status_update'),
+
+    # Review Moderation (Bonus B3)
+    path('reviews/', views.review_list_view, name='review_list'),
+    path('reviews/<int:id>/toggle-visibility/', views.review_toggle_visibility_view, name='review_toggle_visibility'),
+    path('reviews/<int:id>/delete/', views.review_delete_view, name='review_delete'),
 ]

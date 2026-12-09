@@ -159,6 +159,14 @@
                     </a>
                   </h6>
 
+                  {% if product.average_rating %}
+                    <div class="small mb-1 text-warning d-flex align-items-center gap-1" style="font-size: 0.78rem;">
+                      <i class="bi bi-star-fill"></i>
+                      <span class="fw-bold text-dark">{{ product.average_rating }}</span>
+                      <span class="text-muted">({{ product.visible_review_count }})</span>
+                    </div>
+                  {% endif %}
+
                   <p class="card-text text-muted small flex-grow-1 line-clamp-2 mb-2" style="font-size: 0.82rem; min-height: 2.4rem;">
                     {{ product.description|truncatewords:14 }}
                   </p>
